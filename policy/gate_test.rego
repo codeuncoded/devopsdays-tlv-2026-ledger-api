@@ -142,6 +142,68 @@ test_allow_staging_no_critical if {
 	not "security-scan: critical > 0" in d
 }
 
+# Shared base: a fully valid PROD input (all checks pass)
+valid_prod := {
+	"stage": "PROD",
+	"expected_tree": "abc123",
+	"evidence": [
+		{
+			"kind": "build-identity",
+			"verified": true,
+			"signer": "key",
+			"predicate": {"signatureVerified": true, "tree": "abc123"},
+		},
+		{
+			"kind": "unit-test",
+			"verified": true,
+			"signer": "key",
+			"predicate": {"failed": 0},
+		},
+		{
+			"kind": "security-scan",
+			"verified": true,
+			"signer": "key",
+			"predicate": {"critical": 0, "high": 0},
+		},
+		{
+			"kind": "release-approval",
+			"verified": true,
+			"signer": "key",
+			"predicate": {"approver": "Rita Release-Manager", "role": "Release Manager", "ticket": "CHG0012345"},
+		},
+	],
+}
+
+# (6a) PROD missing release-approval — deny
+test_deny_prod_no_approval if {
+	inp := json.patch(valid_prod, [{"op": "replace", "path": "/evidence", "value": [
+		{"kind": "build-identity", "verified": true, "signer": "key", "predicate": {"signatureVerified": true, "tree": "abc123"}},
+		{"kind": "unit-test", "verified": true, "signer": "key", "predicate": {"failed": 0}},
+		{"kind": "security-scan", "verified": true, "signer": "key", "predicate": {"critical": 0, "high": 0}},
+	]}])
+	d := data.lab.gate.deny with input as inp
+	"PROD requires a verified release-approval" in d
+}
+
+# (6a) PROD with verified release-approval — not denied for this reason
+test_allow_prod_approval_present if {
+	d := data.lab.gate.deny with input as valid_prod
+	not "PROD requires a verified release-approval" in d
+}
+
+# (6b) PROD approval with wrong role — deny
+test_deny_prod_wrong_role if {
+	inp := json.patch(valid_prod, [{"op": "replace", "path": "/evidence/3/predicate/role", "value": "Developer"}])
+	d := data.lab.gate.deny with input as inp
+	"PROD release-approval: role must be Release Manager" in d
+}
+
+# (6b) PROD approval with correct role — not denied for this reason
+test_allow_prod_correct_role if {
+	d := data.lab.gate.deny with input as valid_prod
+	not "PROD release-approval: role must be Release Manager" in d
+}
+
 # Overall: valid DEV input allows
 test_allow_dev if {
 	data.lab.gate.allow with input as valid_dev
@@ -150,4 +212,9 @@ test_allow_dev if {
 # Overall: valid STAGING input allows
 test_allow_staging if {
 	data.lab.gate.allow with input as valid_staging
+}
+
+# Overall: valid PROD input allows
+test_allow_prod if {
+	data.lab.gate.allow with input as valid_prod
 }
