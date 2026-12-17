@@ -1,5 +1,5 @@
 'use strict';
-// ledger-api entry point (step 2)
+// ledger-api entry point (step 7)
 const express = require('express');
 
 // In-memory ledger. The lab is about the delivery pipeline, not the business logic.
