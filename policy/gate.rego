@@ -53,3 +53,22 @@ deny contains "security-scan: critical > 0" if {
 	some e in ev("security-scan")
 	e.predicate.critical > 0
 }
+
+# (6a) PROD: no verified release-approval
+required_role := "Release Manager"
+
+deny contains "PROD requires a verified release-approval" if {
+	input.stage == "PROD"
+	count(ev("release-approval")) == 0
+}
+
+# (6b) PROD: no approval with the required role
+has_approval_from_release_manager if {
+	some a in ev("release-approval")
+	a.predicate.role == required_role
+}
+
+deny contains "PROD release-approval: role must be Release Manager" if {
+	input.stage == "PROD"
+	not has_approval_from_release_manager
+}
